@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { useCart } from "../context/CartContext";
 import "./CartSidebar.css";
-import {useRouter} from "next/navigation";
+import { useRouter } from "next/navigation";
 
 export default function CartSidebar() {
 
@@ -18,13 +18,15 @@ export default function CartSidebar() {
         subtotal,
         cartId,
         lineItemId,
-        version
+        version,
+        updateCartDetails
     } = useCart();
 
-    const router= useRouter();
+    const router = useRouter();
 
     // Which product is currently being removed
     const [removing, setRemoving] = useState(null);
+
 
     // Remove Product API function
     const handleRemoveProduct = async (item) => {
@@ -34,9 +36,15 @@ export default function CartSidebar() {
             setRemoving(item.id);
 
             // STEP 1: Check required cart details
-            if (!cartId || !lineItemId || version === null || version === undefined) {
+            if (
+                !cartId ||
+                !lineItemId ||
+                version === null ||
+                version === undefined
+            ) {
                 throw new Error("Cart details are missing");
             }
+
 
             // STEP 2: Call Remove Product API
             const response = await fetch("/api/remove-product", {
@@ -52,21 +60,15 @@ export default function CartSidebar() {
                 }),
             });
 
+
             // STEP 3: Read API response
             const responseText = await response.text();
 
             console.log("Remove Product Status:", response.status);
             console.log("Remove Product Response:", responseText);
 
-            const productDetails = JSON.parse(responseText) ;
-            const versionfinal = productDetails.version;
-            console.log("after prouduct reomove version :",versionfinal);
-            sessionStorage.setItem("versionFinal",versionfinal);
-            const lastVersion = sessionStorage.getItem("versionFinal");
-            console.log("lastVersion stored successfully :",lastVersion)
-            
-            
 
+            // STEP 4: Convert response into JSON
             let data = {};
 
             try {
@@ -75,14 +77,45 @@ export default function CartSidebar() {
                 data = { message: responseText };
             }
 
-            // STEP 4: Check API success
+
+            // STEP 5: Check API success
             if (!response.ok) {
                 throw new Error(
                     data.message || `Remove failed: ${response.status}`
                 );
             }
 
-            // STEP 5: Remove product from frontend cart
+
+            // STEP 6: Get latest version from backend
+            const latestVersion = Number(data.version);
+
+            if (!Number.isFinite(latestVersion)) {
+                throw new Error(
+                    "Updated version missing in remove response"
+                );
+            }
+
+
+            // STEP 7: Update CartContext and sessionStorage
+            updateCartDetails(
+                cartId,
+                // null,
+                lineItemId,
+                latestVersion
+            );
+
+            console.log(
+                "Latest Version after Remove:",
+                latestVersion
+            );
+
+            console.log(
+                "Latest lineItemId after Remove:",
+                lineItemId
+            );
+
+
+            // STEP 8: Remove product from frontend cart
             removeFromCart(item.id);
 
             console.log("Product removed successfully!");
@@ -98,10 +131,12 @@ export default function CartSidebar() {
         }
     };
 
+
     // Don't display sidebar when closed
     if (!isCartOpen) {
         return null;
     }
+
 
     return (
         <>
@@ -110,6 +145,7 @@ export default function CartSidebar() {
                 className="cart-overlay"
                 onClick={() => setIsCartOpen(false)}
             ></div>
+
 
             {/* Cart sidebar */}
             <div className="cart-sidebar">
@@ -128,6 +164,7 @@ export default function CartSidebar() {
                     </button>
 
                 </div>
+
 
                 {/* Cart products */}
                 <div className="cart-body">
@@ -151,6 +188,7 @@ export default function CartSidebar() {
                                     className="cart-product-image"
                                 />
 
+
                                 {/* Product details */}
                                 <div className="cart-product-details">
 
@@ -159,6 +197,7 @@ export default function CartSidebar() {
                                     <p className="cart-product-price">
                                         ${item.price.toFixed(2)}
                                     </p>
+
 
                                     {/* Quantity controls */}
                                     <div className="cart-quantity">
@@ -192,6 +231,7 @@ export default function CartSidebar() {
 
                                 </div>
 
+
                                 {/* Remove product */}
                                 <button
                                     className="cart-remove-btn"
@@ -210,6 +250,7 @@ export default function CartSidebar() {
 
                 </div>
 
+
                 {/* Footer */}
                 <div className="cart-footer">
 
@@ -223,6 +264,7 @@ export default function CartSidebar() {
 
                     </div>
 
+
                     <button
                         className="checkout-btn"
                         disabled={cartItems.length === 0}
@@ -230,11 +272,12 @@ export default function CartSidebar() {
                         GO TO CHECKOUT
                     </button>
 
+
                     <button
                         className="view-cart-btn"
-                        onClick={() => {setIsCartOpen(false);
-router.push("/cart")
-                            
+                        onClick={() => {
+                            setIsCartOpen(false);
+                            router.push("/cart");
                         }}
                     >
                         View And Edit Cart
