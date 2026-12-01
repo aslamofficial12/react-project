@@ -216,13 +216,22 @@ const handleReaderAddtoCart = async () => {
     console.log("Updated Cart Version:", newVersion);
 
     // STEP 9: Update frontend cart
-    addToCart({
-      id: readerProductId,
-      name: current.name["en-GB"],
-      price: price,
-      image: "/fsl2-r_result_6.2mmol_12hr_en_jpg.webp",
+    // addToCart({
+    //   id: readerProductId,
+    //   name: current.name["en-GB"],
+    //   price: price,
+    //   image: "/fsl2-r_result_6.2mmol_12hr_en_jpg.webp",
       
-    });
+    // });
+
+    addToCart({
+    id: readerProductId,
+    name: current.name["en-GB"],
+    price: price,
+    image: "/fsl2-r_result_6.2mmol_12hr_en_jpg.webp",
+    lineItemId: newLineItemId,
+    quantity: quantity
+});
 
     console.log("Reader product added successfully");
 

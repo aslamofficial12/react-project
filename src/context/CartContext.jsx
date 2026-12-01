@@ -122,66 +122,107 @@ export function CartProvider({ children }) {
 
 
 
-    const addToCart = (product) => {
+    // const addToCart = (product) => {
 
 
-        // Existing cart data-va prevItems moolama access panrom
-        // setCartItems new cart data-va update pannum
-        setCartItems((prevItems) => {
+    //     // Existing cart data-va prevItems moolama access panrom
+    //     // setCartItems new cart data-va update pannum
+    //     setCartItems((prevItems) => {
 
 
-            // find() use panni product already cart-la irukka nu check panrom
-            // item.id and new product.id same-ah irundha product return aagum
-            const existingProduct = prevItems.find(
-                (item) => item.id === product.id
+    //         // find() use panni product already cart-la irukka nu check panrom
+    //         // item.id and new product.id same-ah irundha product return aagum
+    //         const existingProduct = prevItems.find(
+    //             (item) => item.id === product.id
+    //         );
+
+
+    //         // Product already cart-la irundha quantity increase pannanum
+    //         if (existingProduct) {
+
+    //             // map() existing products ellathaiyum check pannum
+    //             // Matching ID irundha andha product mattum update aagum
+    //             return prevItems.map((item) =>
+
+    //                 // Existing product ID and new product ID match aagudha?
+    //                 item.id === product.id
+
+    //                     // Match aana product:
+    //                     // ...item = existing product details copy pannum
+    //                     // quantity = existing quantity + 1
+    //                     ? {
+    //                         ...item,
+    //                         quantity: item.quantity + 1
+    //                     }
+
+    //                     // ID match aagala na existing product change aagadhu
+    //                     : item
+    //             );
+    //         }
+
+
+    //         // Product already cart-la illana new product add pannuvom
+    //         return [
+
+    //             // Existing cart products-ai copy panrom
+    //             ...prevItems,
+
+    //             {
+    //                 // New product-oda id, name, price, image details copy aagum
+    //                 ...product,
+
+    //                 // New product-oda starting quantity 1
+    //                 quantity: 1
+    //             }
+    //         ];
+
+    //     });
+
+
+    //     // Product cart-la add aana udane sidebar open aagum
+    //     setIsCartOpen(true);
+    // };
+
+
+const addToCart = (product) => {
+    setCartItems((prevItems) => {
+
+        const existingProduct = prevItems.find(
+            (item) => item.id === product.id
+        );
+
+        if (existingProduct) {
+            return prevItems.map((item) =>
+                item.id === product.id
+                    ? {
+                        ...item,
+                        ...product,
+                        quantity: product.quantity ??
+                            item.quantity + 1
+                    }
+                    : item
             );
+        }
 
-
-            // Product already cart-la irundha quantity increase pannanum
-            if (existingProduct) {
-
-                // map() existing products ellathaiyum check pannum
-                // Matching ID irundha andha product mattum update aagum
-                return prevItems.map((item) =>
-
-                    // Existing product ID and new product ID match aagudha?
-                    item.id === product.id
-
-                        // Match aana product:
-                        // ...item = existing product details copy pannum
-                        // quantity = existing quantity + 1
-                        ? {
-                            ...item,
-                            quantity: item.quantity + 1
-                        }
-
-                        // ID match aagala na existing product change aagadhu
-                        : item
-                );
+        return [
+            ...prevItems,
+            {
+                ...product,
+                quantity: product.quantity ?? 1
             }
+        ];
+    });
+
+    setIsCartOpen(true);
+};
 
 
-            // Product already cart-la illana new product add pannuvom
-            return [
-
-                // Existing cart products-ai copy panrom
-                ...prevItems,
-
-                {
-                    // New product-oda id, name, price, image details copy aagum
-                    ...product,
-
-                    // New product-oda starting quantity 1
-                    quantity: 1
-                }
-            ];
-
-        });
 
 
-        // Product cart-la add aana udane sidebar open aagum
-        setIsCartOpen(true);
-    };
+
+
+
+
 
 
     // STEP 8: Remove product from cart

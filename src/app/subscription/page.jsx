@@ -358,10 +358,16 @@ export default function Subscription() {
             console.log("New Line Item ID:", newLineItemId);
 
             // STEP 8: Update frontend cart
+            // addToCart({
+            //     ...product,
+            //     quantity: quantity,
+            // });
+
             addToCart({
-                ...product,
-                quantity: quantity,
-            });
+    ...product,
+    lineItemId: newLineItemId,
+    quantity: quantity
+});
 
             console.log("Successfully Added to Cart!");
 

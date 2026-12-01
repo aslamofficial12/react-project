@@ -38,7 +38,7 @@ export default function CartSidebar() {
             // STEP 1: Check required cart details
             if (
                 !cartId ||
-                !lineItemId ||
+                !item.lineItemId ||
                 version === null ||
                 version === undefined
             ) {
@@ -68,7 +68,7 @@ console.log("=================================");
                 },
                 body: JSON.stringify({
                     cartId: cartId,
-                    lineItemId: lineItemId,
+                    lineItemId: item.lineItemId,
                     version: version,
                     quantity: item.quantity,
                 }),
@@ -114,7 +114,7 @@ console.log("=================================");
             updateCartDetails(
                 cartId,
                 // null,
-                lineItemId,
+                item.lineItemId,
                 latestVersion
             );
 
