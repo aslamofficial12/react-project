@@ -49,78 +49,265 @@ export default function Subscription() {
     }, []);
 
 
-    
+
+
+
+    // const handleSubscribe = async (product, variantId, quantity = 1) => {
+    //     try {
+    //         setCreatingCart(true);
+
+    //         // STEP 1: Create Cart API
+    //         // const response = await fetch("/api/create-cart", {
+    //         //     method: "POST",
+    //         // });
+
+
+    //         let currentCartId = cartId || sessionStorage.getItem("cartId");
+
+    //         let currentVersion = Number(sessionStorage.getItem("version") ?? version);
+
+    //         if (!currentCartId) {
+    //             const response = await fetch("/api/create-cart", {
+    //                 method: "POST",
+    //             });
+
+    //             const data = await response.json();
+    //             if (!response.ok) {
+    //                 throw new Error("Cart creation failed");
+    //             }
+
+    //             currentCartId = data["cart Id"];
+    //             currentVersion = Number(data.version);
+    //             updateCartDetails(currentCartId, null, currentVersion);
+
+    //         }
+
+
+
+    //         // Response text read panrom
+    //         const responseText = await response.text();
+    //         const datas = JSON.parse(responseText);
+
+    //         const responseVersion = datas.version;
+    //         sessionStorage.setItem(
+    //             "version",
+    //             String(responseVersion)
+    //         );
+    //         console.log("response version :", responseVersion);
+
+    //         console.log("Create Cart Status:", response.status);
+    //         console.log("Create Cart Response:", responseText);
+
+    //         // JSON response-ah convert panrom
+    //         let data = {};
+
+    //         try {
+    //             data = responseText ? JSON.parse(responseText) : {};
+    //         } catch {
+    //             data = { message: responseText };
+    //         }
+
+    //         // API error check
+    //         if (!response.ok) {
+    //             throw new Error(
+    //                 data.message || `Create Cart failed: ${response.status}`
+    //             );
+    //         }
+
+    //         // STEP 2: Get Cart ID
+    //         // const newCartId = data.id;
+    //         const newCartId = data["Cart Id"];
+
+    //         if (!newCartId) {
+    //             throw new Error("Cart ID not found");
+    //         }
+    //         console.log("New Cart ID:", newCartId);
+
+    //         // STEP 3: Store Cart ID
+    //         sessionStorage.setItem(
+    //             "subscriptionId",
+    //             String(newCartId)
+    //         );
+
+    //         // STEP 4: Get Product ID
+    //         const productId = sessionStorage.getItem("productId");
+
+    //         if (!productId) {
+    //             throw new Error("Product ID not found in session");
+    //         }
+
+    //         //   const getVersion =sessionStorage.getItem("version");
+    //         //   if(!getVersion){
+    //         //     throw new Error("version not found in session")
+    //         //   }else{
+    //         //     console.log("version stored ",getVersion);
+    //         //   }
+
+    //         // STEP 5: Add Product API
+    //         const addResponse = await fetch(
+    //             "http://192.168.31.180:8081/api/add-cart",
+    //             {
+    //                 method: "POST",
+    //                 headers: {
+    //                     "Content-Type": "application/json",
+    //                 },
+    //                 body: JSON.stringify({
+    //                     cartId: currentCartId,
+    //                     productId: productId,
+    //                     variantId: variantId,
+    //                     quantity: quantity,
+    //                     version: currentVersion
+    //                 }),
+    //             }
+    //         );
+
+    //         // STEP 6: Read JSON response
+    //         const addData = await addResponse.json();
+
+    //         console.log("Add Cart Status:", addResponse.status);
+    //         console.log("Add Cart Response:", addData);
+    //         const addCartVersion = addData.version;
+
+    //         console.log("version stored", addCartVersion)
+
+    //         // sessionStorage.removeItem("version");
+    //         // sessionStorage.setItem("addtocartVersion",addCartVersion);
+    //         // console.log("new version from add to cart",addCartVersion);
+
+
+    //         // const newVersion
+
+    //         // STEP 7: Check API success
+    //         if (!addResponse.ok) {
+    //             throw new Error(
+    //                 addData.message || `Add Cart failed: ${addResponse.status}`
+    //             );
+    //         }
+
+    //         // STEP 8: Get LineItemId and Version
+    //         const newLineItemId = addData.lineItemId;
+    //         const newVersion = Number(addData.version);
+
+    //         if (!newLineItemId || newVersion === undefined || newVersion === null) {
+    //             throw new Error("LineItemId or Version missing in response");
+    //         }
+
+    //         if (!Number.isFinite(newVersion)) {
+    //             throw new Error("Invalid version from Add Cart API");
+    //         }
+    //         // STEP 9: Update CartContext
+    //         updateCartDetails(
+    //             currentCartId,
+    //             newLineItemId,
+    //             newVersion
+    //         );
+
+    //         // Store values in sessionStorage
+    //         sessionStorage.setItem("LineItemId", newLineItemId);
+    //         sessionStorage.setItem("version", String(newVersion));
+
+    //         console.log("Line Item ID:", newLineItemId);
+    //         console.log("Version:", newVersion);
+
+    //         // STEP 10: Update frontend CartContext
+    //         addToCart({
+    //             ...product,
+    //             quantity: quantity,
+    //         });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    //         // STEP 10: Update frontend CartContext
+    //         addToCart({
+    //             ...product,
+    //             quantity: quantity,
+    //         });
+
+    //         console.log("Successfully Added to Cart!");
+    //         console.log("Cart ID:", newCartId);
+    //         console.log("Product ID:", productId);
+
+    //     } catch (error) {
+    //         console.error("Subscribe Error:", error.message);
+    //     } finally {
+    //         setCreatingCart(false);
+    //     }
+    // };
 
 
     const handleSubscribe = async (product, variantId, quantity = 1) => {
         try {
             setCreatingCart(true);
 
-            // STEP 1: Create Cart API
-            const response = await fetch("/api/create-cart", {
-                method: "POST",
-            });
+            // STEP 1: Get existing cart ID
+            let currentCartId =
+                cartId || sessionStorage.getItem("cartId");
 
-            // Response text read panrom
-            const responseText = await response.text();
-            const datas = JSON.parse(responseText);
+            // STEP 2: Get latest version
+            const savedVersion = sessionStorage.getItem("version");
 
-            const responseVersion = datas.version;
-             sessionStorage.setItem(
-                "version",
-                String(responseVersion)
-            );
-            console.log("response version :",responseVersion);
+            let currentVersion =
+                savedVersion !== null
+                    ? Number(savedVersion)
+                    : Number(version);
 
-            console.log("Create Cart Status:", response.status);
-            console.log("Create Cart Response:", responseText);
+            console.log("Existing Cart ID:", currentCartId);
+            console.log("Existing Version:", currentVersion);
 
-            // JSON response-ah convert panrom
-            let data = {};
+            // STEP 3: Create cart only if cart doesn't exist
+            if (!currentCartId) {
 
-            try {
-                data = responseText ? JSON.parse(responseText) : {};
-            } catch {
-                data = { message: responseText };
-            }
+                console.log("Creating New Cart...");
 
-            // API error check
-            if (!response.ok) {
-                throw new Error(
-                    data.message || `Create Cart failed: ${response.status}`
+                const response = await fetch("/api/create-cart", {
+                    method: "POST",
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error("Cart creation failed");
+                }
+
+                currentCartId = data["Cart Id"];
+                currentVersion = Number(data.version);
+
+                if (!currentCartId || !Number.isFinite(currentVersion)) {
+                    throw new Error("Cart ID or version missing");
+                }
+
+                updateCartDetails(
+                    currentCartId,
+                    null,
+                    currentVersion
                 );
             }
-
-            // STEP 2: Get Cart ID
-            // const newCartId = data.id;
-            const newCartId = data["Cart Id"];
-
-            if (!newCartId) {
-                throw new Error("Cart ID not found");
-            }
-            console.log("New Cart ID:", newCartId);
-
-            // STEP 3: Store Cart ID
-            sessionStorage.setItem(
-                "subscriptionId",
-                String(newCartId)
-            );
 
             // STEP 4: Get Product ID
             const productId = sessionStorage.getItem("productId");
 
             if (!productId) {
-                throw new Error("Product ID not found in session");
+                throw new Error("Product ID not found");
             }
 
-          const getVersion =sessionStorage.getItem("version");
-          if(!getVersion){
-            throw new Error("version not found in session")
-          }else{
-            console.log("version stored ",getVersion);
-          }
-
-            // STEP 5: Add Product API
+            // STEP 5: Add product to existing cart
             const addResponse = await fetch(
                 "http://192.168.31.180:8081/api/add-cart",
                 {
@@ -129,91 +316,54 @@ export default function Subscription() {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                        cartId: newCartId,
+                        cartId: currentCartId,
                         productId: productId,
                         variantId: variantId,
                         quantity: quantity,
-                        version : getVersion
+                        version: currentVersion,
                     }),
                 }
             );
 
-            // STEP 6: Read JSON response
             const addData = await addResponse.json();
 
-            console.log("Add Cart Status:", addResponse.status);
             console.log("Add Cart Response:", addData);
-            const addCartVersion = addData.version;
 
-            console.log("version stored",addCartVersion)
-
-            sessionStorage.removeItem("version");
-            sessionStorage.setItem("addtocartVersion",addCartVersion);
-            console.log("new version from add to cart",addCartVersion);
-
-            // STEP 7: Check API success
             if (!addResponse.ok) {
                 throw new Error(
-                    addData.message || `Add Cart failed: ${addResponse.status}`
+                    addData.message || "Add Cart failed"
                 );
             }
 
-            // STEP 8: Get LineItemId and Version
+            // STEP 6: Get latest version and line item ID
+            const newVersion = Number(addData.version);
             const newLineItemId = addData.lineItemId;
-            const newVersion = addData.version;
 
-            if (!newLineItemId || newVersion === undefined || newVersion === null) {
-                throw new Error("LineItemId or Version missing in response");
+            if (
+                !newLineItemId ||
+                !Number.isFinite(newVersion)
+            ) {
+                throw new Error("Invalid Add Cart response");
             }
 
-            // STEP 9: Update CartContext
+            // STEP 7: Update CartContext and sessionStorage
             updateCartDetails(
-                newCartId,
+                currentCartId,
                 newLineItemId,
                 newVersion
             );
 
-            // Store values in sessionStorage
-            sessionStorage.setItem("LineItemId", newLineItemId);
-            sessionStorage.setItem("version", String(newVersion));
+            console.log("Updated Cart ID:", currentCartId);
+            console.log("Updated Version:", newVersion);
+            console.log("New Line Item ID:", newLineItemId);
 
-            console.log("Line Item ID:", newLineItemId);
-            console.log("Version:", newVersion);
-
-            // STEP 10: Update frontend CartContext
-            addToCart({
-                ...product,
-                quantity: quantity,
-            });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            // STEP 10: Update frontend CartContext
+            // STEP 8: Update frontend cart
             addToCart({
                 ...product,
                 quantity: quantity,
             });
 
             console.log("Successfully Added to Cart!");
-            console.log("Cart ID:", newCartId);
-            console.log("Product ID:", productId);
 
         } catch (error) {
             console.error("Subscribe Error:", error.message);
@@ -221,7 +371,6 @@ export default function Subscription() {
             setCreatingCart(false);
         }
     };
-
 
 
 

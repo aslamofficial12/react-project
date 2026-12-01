@@ -46,6 +46,20 @@ export default function CartSidebar() {
             }
 
 
+            // Before removing product - Debug
+console.log("===== BEFORE PRODUCT REMOVE =====");
+
+console.log("Product Name:", item.name);
+console.log("Product ID:", item.id);
+console.log("Line Item ID:", lineItemId);
+console.log("Cart ID:", cartId);
+console.log("Version:", version);
+
+console.log("=================================");
+
+            console.log("aslam lineItem Id :",lineItemId);
+
+
             // STEP 2: Call Remove Product API
             const response = await fetch("/api/remove-product", {
                 method: "POST",
