@@ -18,7 +18,11 @@ export default function CartPage({
         cartItems,
         updateQuantity,
         removeFromCart,
-        clearCart
+        clearCart,
+        cartId,
+        version,
+        updateCartDetails
+
     } = useCart();
 
 
@@ -33,6 +37,7 @@ export default function CartPage({
 
     // Postcode input value store aagum
     const [postcode, setPostcode] = useState("");
+    const [removing, setRemoving] = useState(null);
 
 
     // Cart-la irukkura ella products-oda subtotal calculate panrom
@@ -52,6 +57,188 @@ export default function CartPage({
 
     // Price-ah dollar format-la display panna function
     const formatPrice = (price) => `$${Number(price).toFixed(2)}`;
+
+    const handleRemoveProduct = async (item) => {
+
+        try {
+
+            setRemoving(item.id);
+
+            // STEP 1: Validate cart details
+            if (
+                !cartId ||
+                !item.lineItemId ||
+                version === null ||
+                version === undefined
+            ) {
+                throw new Error("Cart details are missing");
+            }
+
+            // STEP 2: Debug current values
+            console.log("===== BEFORE PRODUCT REMOVE =====");
+
+            console.log("Product Name:", item.name);
+            console.log("Product ID:", item.id);
+            console.log("Item LineItem ID:", item.lineItemId);
+            console.log("Cart ID:", cartId);
+            console.log("Version:", version);
+
+            console.log("=================================");
+
+
+            // STEP 3: Call Remove Product API
+            const response = await fetch("/api/remove-product", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    cartId: cartId,
+                    lineItemId: item.lineItemId,
+                    version: version,
+                    quantity: item.quantity,
+                }),
+            });
+
+
+            // STEP 4: Read response
+            const responseText = await response.text();
+
+            console.log("Remove Status:", response.status);
+            console.log("Remove Response:", responseText);
+
+
+            // STEP 5: Convert response to JSON
+            let data = {};
+
+            try {
+                data = responseText ? JSON.parse(responseText) : {};
+            } catch {
+                data = { message: responseText };
+            }
+
+
+            // STEP 6: Check API success
+            if (!response.ok) {
+                throw new Error(
+                    data.message || `Remove failed: ${response.status}`
+                );
+            }
+
+
+            // STEP 7: Get latest backend version
+            const latestVersion = Number(data.version);
+
+            if (!Number.isFinite(latestVersion)) {
+                throw new Error("Updated version missing in response");
+            }
+
+
+            // STEP 8: Update CartContext
+            updateCartDetails(
+                cartId,
+                null,
+                latestVersion
+            );
+
+            console.log("Latest Version:", latestVersion);
+
+
+            // STEP 9: Remove product from frontend
+            removeFromCart(item.id);
+
+            console.log("Product removed successfully!");
+
+        } catch (error) {
+
+            console.error("Remove Product Error:", error.message);
+
+        } finally {
+
+            setRemoving(null);
+
+        }
+    };
+
+    const handleClearCart = async () => {
+        try {
+            if (!cartId || version === null || version === undefined) {
+                throw new Error("Cart details are missing");
+            }
+
+            // Current cart products copy
+            const products = [...cartItems];
+
+            // Current backend version
+            let currentVersion = version;
+
+            // Sequential remove
+            for (const item of products) {
+
+                if (!item.lineItemId) {
+                    throw new Error(
+                        `LineItem ID missing for ${item.name}`
+                    );
+                }
+
+                const response = await fetch("/api/remove-product", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        cartId: cartId,
+                        lineItemId: item.lineItemId,
+                        version: currentVersion,
+                        quantity: item.quantity,
+                    }),
+                });
+
+                const responseText = await response.text();
+
+                let data = {};
+
+                try {
+                    data = responseText ? JSON.parse(responseText) : {};
+                } catch {
+                    data = { message: responseText };
+                }
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || `Remove failed: ${response.status}`
+                    );
+                }
+
+                const latestVersion = Number(data.version);
+
+                if (!Number.isFinite(latestVersion)) {
+                    throw new Error("Latest version missing");
+                }
+
+                // Next request uses latest backend version
+                currentVersion = latestVersion;
+
+                // Save latest version
+                updateCartDetails(cartId, null, currentVersion);
+
+                console.log(
+                    "Removed:",
+                    item.name,
+                    "Latest Version:",
+                    currentVersion
+                );
+            }
+
+            // Clear frontend cart only after all API calls succeed
+            clearCart();
+
+            console.log("All products removed successfully!");
+
+        } catch (error) {
+            console.error("Bulk Remove Error:", error.message);
+        }
+    };
 
 
     return (
@@ -171,10 +358,11 @@ export default function CartPage({
 
                                 <button
                                     className="cart-remove-btn"
-                                    onClick={() => removeFromCart(item.id)}
+                                    onClick={() => handleRemoveProduct(item)}
+                                    disabled={removing === item.id}
                                     aria-label={`Remove ${item.name}`}
                                 >
-                                    <span>▣</span>
+                                    {removing === item.id ? "..." : <span>▣</span>}
                                 </button>
 
                             </div>
@@ -188,9 +376,16 @@ export default function CartPage({
                     <div className="cart-action-buttons">
 
                         {/* Clear button - all products remove aagum */}
-                        <button
+                        {/* <button
                             className="cart-outline-btn"
                             onClick={clearCart}
+                        >
+                            Clear Shopping Cart
+                        </button> */}
+
+                        <button
+                            className="cart-outline-btn"
+                            onClick={handleClearCart}
                         >
                             Clear Shopping Cart
                         </button>
