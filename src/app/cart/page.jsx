@@ -1,19 +1,15 @@
+
 "use client";
 import React, { useState } from "react";
-
-// CartContext-la irundhu cart data and functions edukka useCart import panrom
 import { useCart } from "../../context/CartContext";
-
 import "./style.css";
 
 export default function CartPage({
-    // Indha 3 functions mattum parent component-la irundhu props-ah varum
     onApplyCoupon,
     onCheckout,
     onCalculateShipping
 }) {
 
-    // Context-la irundhu cart data and functions edukkirom
     const {
         cartItems,
         updateQuantity,
@@ -22,49 +18,232 @@ export default function CartPage({
         cartId,
         version,
         updateCartDetails
-
     } = useCart();
 
-
-    // Coupon input-la user type panra value store aagum
+    // Existing states
     const [coupon, setCoupon] = useState("");
-
-    // Country dropdown selected value store aagum
     const [country, setCountry] = useState("Australia");
-
-    // Province dropdown selected value store aagum
     const [province, setProvince] = useState("");
-
-    // Postcode input value store aagum
     const [postcode, setPostcode] = useState("");
     const [removing, setRemoving] = useState(null);
 
+    // New states for pending cart updates
+    const [pendingUpdates, setPendingUpdates] = useState({});
+    const [isUpdatingCart, setIsUpdatingCart] = useState(false);
 
-    // Cart-la irukkura ella products-oda subtotal calculate panrom
+    // Check whether any quantity has changed
+    const hasPendingUpdates = Object.keys(pendingUpdates).length > 0;
+
+    // Calculate subtotal
     const subtotal = cartItems.reduce(
         (total, item) =>
             total + Number(item.price) * Number(item.quantity),
         0
     );
 
-
-    // Cart-la irukkura total product quantity calculate panrom
+    // Calculate total items
     const totalItems = cartItems.reduce(
         (total, item) => total + Number(item.quantity),
         0
     );
 
+    // Price formatting
+    const formatPrice = (price) =>
+        `$${Number(price).toFixed(2)}`;
 
-    // Price-ah dollar format-la display panna function
-    const formatPrice = (price) => `$${Number(price).toFixed(2)}`;
+
+    // =========================================
+    // STEP 1: HANDLE QUANTITY CHANGE
+    // Frontend only - No API call
+    // =========================================
+
+    const handleQuantityChange = (item, newQuantity) => {
+
+        if (newQuantity < 1 || isUpdatingCart) return;
+
+        // Update frontend cart quantity
+        updateQuantity(item.id, newQuantity);
+
+        // Store pending changes
+        setPendingUpdates((prev) => {
+
+            const existing = prev[item.id];
+
+            const originalQuantity = existing
+                ? existing.originalQuantity
+                : Number(item.quantity);
+
+            // If quantity returns to original value,
+            // remove it from pending updates
+            if (newQuantity === originalQuantity) {
+
+                const updated = { ...prev };
+
+                delete updated[item.id];
+
+                return updated;
+            }
+
+            return {
+                ...prev,
+                [item.id]: {
+                    originalQuantity,
+                    quantity: newQuantity,
+                    lineItemId: item.lineItemId
+                }
+            };
+        });
+    };
+
+
+    // =========================================
+    // STEP 2: UPDATE CART API
+    // API call only when Update Cart is clicked
+    // =========================================
+
+    const handleUpdateCart = async () => {
+
+        const pendingItems = Object.entries(pendingUpdates);
+
+        if (pendingItems.length === 0) return;
+
+        try {
+
+            if (
+                !cartId ||
+                version === null ||
+                version === undefined
+            ) {
+                throw new Error("Cart details are missing");
+            }
+
+            setIsUpdatingCart(true);
+
+            // Current backend version
+            let currentVersion = Number(version);
+
+            // Update products one by one
+            for (const [itemId, item] of pendingItems) {
+
+                if (!item.lineItemId) {
+                    throw new Error(
+                        `LineItem ID missing for product ${itemId}`
+                    );
+                }
+
+                console.log("===== UPDATE CART REQUEST =====");
+
+                console.log("Cart ID:", cartId);
+                console.log("Line Item ID:", item.lineItemId);
+                console.log("Current Version:", currentVersion);
+                console.log("New Quantity:", item.quantity);
+
+                console.log("===============================");
+
+                // Call Next.js API route
+                const response = await fetch("/api/update-cart", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        cartId: cartId,
+                        lineItemId: item.lineItemId,
+                        version: currentVersion,
+                        quantity: item.quantity
+                    })
+                });
+
+                const responseText = await response.text();
+
+                let data = {};
+
+                try {
+                    data = responseText
+                        ? JSON.parse(responseText)
+                        : {};
+                } catch {
+                    data = { message: responseText };
+                }
+
+                console.log("Update Status:", response.status);
+                console.log("Update Response:", data);
+
+                // Check API success
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Unable to update cart"
+                    );
+                }
+
+                // Get latest backend version
+                const latestVersion = Number(data.version);
+
+                if (!Number.isFinite(latestVersion)) {
+                    throw new Error(
+                        "Latest version missing in response"
+                    );
+                }
+
+                // Update current version for next product
+                currentVersion = latestVersion;
+
+                // Save latest version in CartContext
+                updateCartDetails(
+                    cartId,
+                    item.lineItemId,
+                    latestVersion
+                );
+
+                console.log(
+                    "Latest Cart Version:",
+                    latestVersion
+                );
+
+                // Remove successfully updated product
+                // from pending updates
+                setPendingUpdates((prev) => {
+
+                    const updated = { ...prev };
+
+                    delete updated[itemId];
+
+                    return updated;
+                });
+            }
+
+            alert("Cart updated successfully!");
+
+        } catch (error) {
+
+            console.error("Update Cart Error:", error);
+
+            alert(error.message);
+
+        } finally {
+
+            setIsUpdatingCart(false);
+        }
+    };
+
+
+    // =========================================
+    // STEP 3: REMOVE PRODUCT
+    // =========================================
 
     const handleRemoveProduct = async (item) => {
+
+        // Do not remove while quantity changes are pending
+        if (hasPendingUpdates || isUpdatingCart) {
+            alert("Please update cart details before removing products.");
+            return;
+        }
 
         try {
 
             setRemoving(item.id);
 
-            // STEP 1: Validate cart details
+            // Validate cart details
             if (
                 !cartId ||
                 !item.lineItemId ||
@@ -74,7 +253,6 @@ export default function CartPage({
                 throw new Error("Cart details are missing");
             }
 
-            // STEP 2: Debug current values
             console.log("===== BEFORE PRODUCT REMOVE =====");
 
             console.log("Product Name:", item.name);
@@ -85,56 +263,50 @@ export default function CartPage({
 
             console.log("=================================");
 
-
-            // STEP 3: Call Remove Product API
+            // Call Remove Product API
             const response = await fetch("/api/remove-product", {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json",
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
                     cartId: cartId,
                     lineItemId: item.lineItemId,
                     version: version,
-                    quantity: item.quantity,
-                }),
+                    quantity: item.quantity
+                })
             });
 
-
-            // STEP 4: Read response
+            // Read response
             const responseText = await response.text();
 
             console.log("Remove Status:", response.status);
             console.log("Remove Response:", responseText);
 
-
-            // STEP 5: Convert response to JSON
             let data = {};
 
             try {
-                data = responseText ? JSON.parse(responseText) : {};
+                data = responseText
+                    ? JSON.parse(responseText)
+                    : {};
             } catch {
                 data = { message: responseText };
             }
 
-
-            // STEP 6: Check API success
             if (!response.ok) {
                 throw new Error(
                     data.message || `Remove failed: ${response.status}`
                 );
             }
 
-
-            // STEP 7: Get latest backend version
+            // Get latest version
             const latestVersion = Number(data.version);
 
             if (!Number.isFinite(latestVersion)) {
                 throw new Error("Updated version missing in response");
             }
 
-
-            // STEP 8: Update CartContext
+            // Update CartContext
             updateCartDetails(
                 cartId,
                 null,
@@ -143,8 +315,7 @@ export default function CartPage({
 
             console.log("Latest Version:", latestVersion);
 
-
-            // STEP 9: Remove product from frontend
+            // Remove product from frontend
             removeFromCart(item.id);
 
             console.log("Product removed successfully!");
@@ -153,24 +324,42 @@ export default function CartPage({
 
             console.error("Remove Product Error:", error.message);
 
+            alert(error.message);
+
         } finally {
 
             setRemoving(null);
-
         }
     };
 
+
+    // =========================================
+    // STEP 4: CLEAR CART
+    // =========================================
+
     const handleClearCart = async () => {
+
+        // Prevent clearing while changes are pending
+        if (hasPendingUpdates || isUpdatingCart) {
+            alert("Please update cart details before clearing the cart.");
+            return;
+        }
+
         try {
-            if (!cartId || version === null || version === undefined) {
+
+            if (
+                !cartId ||
+                version === null ||
+                version === undefined
+            ) {
                 throw new Error("Cart details are missing");
             }
 
-            // Current cart products copy
+            // Copy current cart products
             const products = [...cartItems];
 
             // Current backend version
-            let currentVersion = version;
+            let currentVersion = Number(version);
 
             // Sequential remove
             for (const item of products) {
@@ -184,14 +373,14 @@ export default function CartPage({
                 const response = await fetch("/api/remove-product", {
                     method: "POST",
                     headers: {
-                        "Content-Type": "application/json",
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
                         cartId: cartId,
                         lineItemId: item.lineItemId,
                         version: currentVersion,
-                        quantity: item.quantity,
-                    }),
+                        quantity: item.quantity
+                    })
                 });
 
                 const responseText = await response.text();
@@ -199,7 +388,9 @@ export default function CartPage({
                 let data = {};
 
                 try {
-                    data = responseText ? JSON.parse(responseText) : {};
+                    data = responseText
+                        ? JSON.parse(responseText)
+                        : {};
                 } catch {
                     data = { message: responseText };
                 }
@@ -216,11 +407,15 @@ export default function CartPage({
                     throw new Error("Latest version missing");
                 }
 
-                // Next request uses latest backend version
+                // Next request uses latest version
                 currentVersion = latestVersion;
 
                 // Save latest version
-                updateCartDetails(cartId, null, currentVersion);
+                updateCartDetails(
+                    cartId,
+                    null,
+                    currentVersion
+                );
 
                 console.log(
                     "Removed:",
@@ -230,18 +425,52 @@ export default function CartPage({
                 );
             }
 
-            // Clear frontend cart only after all API calls succeed
+            // Clear frontend cart after all API calls succeed
             clearCart();
 
             console.log("All products removed successfully!");
 
         } catch (error) {
+
             console.error("Bulk Remove Error:", error.message);
+
+            alert(error.message);
         }
     };
 
 
+    // =========================================
+    // STEP 5: PROCEED TO CHECKOUT
+    // =========================================
+
+    const handleProceedToCheckout = () => {
+
+        // Check pending quantity changes
+        if (hasPendingUpdates) {
+
+            alert(
+                "Please update cart details before proceeding to checkout."
+            );
+
+            return;
+        }
+
+        // Prevent checkout during API request
+        if (isUpdatingCart) {
+            return;
+        }
+
+        // Allow checkout
+        onCheckout?.();
+    };
+
+
+    // =========================================
+    // RETURN JSX
+    // =========================================
+
     return (
+
         <div className="shopping-cart-page">
 
             <h1 className="shopping-cart-title">
@@ -262,7 +491,8 @@ export default function CartPage({
                     </div>
 
 
-                    {/* Cart empty-ah irundha empty message display aagum */}
+                    {/* EMPTY CART */}
+
                     {cartItems.length === 0 ? (
 
                         <p className="empty-cart">
@@ -271,10 +501,12 @@ export default function CartPage({
 
                     ) : (
 
-                        // Cart-la products irundha map use panni ovvoru product-ah display panrom
                         cartItems.map((item) => (
 
-                            <div className="cart-product-row" key={item.id}>
+                            <div
+                                className="cart-product-row"
+                                key={item.id}
+                            >
 
                                 {/* PRODUCT IMAGE AND DETAILS */}
 
@@ -290,7 +522,6 @@ export default function CartPage({
 
                                         <h3>{item.name}</h3>
 
-                                        {/* Description irundha mattum display aagum */}
                                         {item.description && (
                                             <p>{item.description}</p>
                                         )}
@@ -300,6 +531,7 @@ export default function CartPage({
                                         </strong>
 
                                     </div>
+
                                 </div>
 
 
@@ -307,33 +539,38 @@ export default function CartPage({
 
                                 <div className="cart-quantity">
 
-                                    {/* Minus button - quantity decrease */}
+                                    {/* MINUS BUTTON */}
+
                                     <button
                                         onClick={() =>
-                                            updateQuantity(
-                                                item.id,
-                                                Math.max(
-                                                    1,
-                                                    Number(item.quantity) - 1
-                                                )
+                                            handleQuantityChange(
+                                                item,
+                                                Number(item.quantity) - 1
                                             )
+                                        }
+                                        disabled={
+                                            item.quantity <= 1 ||
+                                            isUpdatingCart
                                         }
                                         aria-label="Decrease quantity"
                                     >
                                         -
                                     </button>
 
-                                    {/* Current quantity display */}
+                                    {/* CURRENT QUANTITY */}
+
                                     <span>{item.quantity}</span>
 
-                                    {/* Plus button - quantity increase */}
+                                    {/* PLUS BUTTON */}
+
                                     <button
                                         onClick={() =>
-                                            updateQuantity(
-                                                item.id,
+                                            handleQuantityChange(
+                                                item,
                                                 Number(item.quantity) + 1
                                             )
                                         }
+                                        disabled={isUpdatingCart}
                                         aria-label="Increase quantity"
                                     >
                                         +
@@ -342,7 +579,7 @@ export default function CartPage({
                                 </div>
 
 
-                                {/* INDIVIDUAL PRODUCT SUBTOTAL */}
+                                {/* PRODUCT SUBTOTAL */}
 
                                 <div className="cart-item-subtotal">
 
@@ -358,11 +595,19 @@ export default function CartPage({
 
                                 <button
                                     className="cart-remove-btn"
-                                    onClick={() => handleRemoveProduct(item)}
-                                    disabled={removing === item.id}
+                                    onClick={() =>
+                                        handleRemoveProduct(item)
+                                    }
+                                    disabled={
+                                        removing === item.id ||
+                                        hasPendingUpdates ||
+                                        isUpdatingCart
+                                    }
                                     aria-label={`Remove ${item.name}`}
                                 >
-                                    {removing === item.id ? "..." : <span>▣</span>}
+                                    {removing === item.id
+                                        ? "..."
+                                        : <span>▣</span>}
                                 </button>
 
                             </div>
@@ -375,26 +620,49 @@ export default function CartPage({
 
                     <div className="cart-action-buttons">
 
-                        {/* Clear button - all products remove aagum */}
-                        {/* <button
-                            className="cart-outline-btn"
-                            onClick={clearCart}
-                        >
-                            Clear Shopping Cart
-                        </button> */}
+                        {/* CLEAR SHOPPING CART */}
 
                         <button
                             className="cart-outline-btn"
                             onClick={handleClearCart}
+                            disabled={
+                                hasPendingUpdates ||
+                                isUpdatingCart ||
+                                cartItems.length === 0
+                            }
                         >
                             Clear Shopping Cart
                         </button>
 
-                        <button className="cart-outline-btn">
-                            Update Cart
+
+                        {/* UPDATE CART */}
+
+                        <button
+                            className="cart-outline-btn"
+                            onClick={handleUpdateCart}
+                            disabled={
+                                !hasPendingUpdates ||
+                                isUpdatingCart
+                            }
+                        >
+                            {isUpdatingCart
+                                ? "Updating..."
+                                : "Update Cart"}
                         </button>
 
                     </div>
+
+
+                    {/* PENDING UPDATE MESSAGE */}
+
+                    {hasPendingUpdates && (
+
+                        <p className="cart-update-message">
+                            You have unsaved quantity changes.
+                            Please click Update Cart before checkout.
+                        </p>
+
+                    )}
 
                 </div>
 
@@ -406,25 +674,37 @@ export default function CartPage({
                     <h2>Summary</h2>
 
                     <div className="summary-row">
+
                         <span>Sub Total</span>
+
                         <span>{formatPrice(subtotal)}</span>
+
                     </div>
 
                     <div className="summary-row">
+
                         <span>Shipping</span>
+
                         <span className="summary-muted">
                             Enter post code to calculate
                         </span>
+
                     </div>
 
                     <div className="summary-row">
+
                         <span>GST</span>
+
                         <span>$0.00</span>
+
                     </div>
 
                     <div className="summary-total">
+
                         <strong>Shopping Cart Total</strong>
+
                         <strong>{formatPrice(subtotal)}</strong>
+
                     </div>
 
 
@@ -432,7 +712,8 @@ export default function CartPage({
 
                     <button
                         className="checkout-btn"
-                        onClick={() => onCheckout?.()}
+                        onClick={handleProceedToCheckout}
+                        disabled={isUpdatingCart}
                     >
                         Proceed to checkout
                     </button>
@@ -449,7 +730,8 @@ export default function CartPage({
                         <h3>Apply Discount Code ?</h3>
 
                         <p>
-                            If you have a coupon or discount code enter it below.
+                            If you have a coupon or discount code
+                            enter it below.
                         </p>
 
                         <div className="coupon-input-group">
@@ -458,16 +740,21 @@ export default function CartPage({
                                 type="text"
                                 placeholder="Enter Discount Code"
                                 value={coupon}
-                                onChange={(e) => setCoupon(e.target.value)}
+                                onChange={(e) =>
+                                    setCoupon(e.target.value)
+                                }
                             />
 
                             <button
-                                onClick={() => onApplyCoupon?.(coupon)}
+                                onClick={() =>
+                                    onApplyCoupon?.(coupon)
+                                }
                             >
                                 Apply
                             </button>
 
                         </div>
+
                     </div>
 
                 </aside>
@@ -481,7 +768,9 @@ export default function CartPage({
 
                 <h2>SHIPPING CALCULATOR</h2>
 
-                <p>Enter your post code to calculate.</p>
+                <p>
+                    Enter your post code to calculate.
+                </p>
 
 
                 {/* COUNTRY DROPDOWN */}
@@ -492,7 +781,9 @@ export default function CartPage({
 
                     <select
                         value={country}
-                        onChange={(e) => setCountry(e.target.value)}
+                        onChange={(e) =>
+                            setCountry(e.target.value)
+                        }
                     >
                         <option value="Australia">Australia</option>
                         <option value="India">India</option>
@@ -511,16 +802,30 @@ export default function CartPage({
 
                     <select
                         value={province}
-                        onChange={(e) => setProvince(e.target.value)}
+                        onChange={(e) =>
+                            setProvince(e.target.value)
+                        }
                     >
+
                         <option value="">
                             Please select a region, state or province.
                         </option>
 
-                        <option value="New South Wales">New South Wales</option>
-                        <option value="Victoria">Victoria</option>
-                        <option value="Queensland">Queensland</option>
-                        <option value="Tamil Nadu">Tamil Nadu</option>
+                        <option value="New South Wales">
+                            New South Wales
+                        </option>
+
+                        <option value="Victoria">
+                            Victoria
+                        </option>
+
+                        <option value="Queensland">
+                            Queensland
+                        </option>
+
+                        <option value="Tamil Nadu">
+                            Tamil Nadu
+                        </option>
 
                     </select>
 
@@ -537,7 +842,9 @@ export default function CartPage({
                         type="text"
                         placeholder="Post code"
                         value={postcode}
-                        onChange={(e) => setPostcode(e.target.value)}
+                        onChange={(e) =>
+                            setPostcode(e.target.value)
+                        }
                     />
 
                 </div>

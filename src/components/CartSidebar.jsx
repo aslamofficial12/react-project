@@ -22,6 +22,43 @@ export default function CartSidebar() {
         updateCartDetails
     } = useCart();
 
+    const handleUpdateQuantity = async (item, newQuantity) => {
+  try {
+    if (newQuantity < 1) return;
+
+    const response = await fetch("/api/update-cart", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        cartId: cartId,
+        lineItemId: item.lineItemId,
+        version: version,
+        quantity: newQuantity,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Update Cart Failed:", data);
+      alert(data.message || "Unable to update quantity");
+      return;
+    }
+
+    // Backend return panna latest version save pannuvom
+    updateCartDetails(cartId, item.lineItemId, data.version);
+
+    // UI quantity-ah update pannuvom
+    updateQuantity(item.id, newQuantity);
+
+    console.log("Updated Cart Version:", data.version);
+  } catch (error) {
+    console.error("Update Quantity Error:", error);
+  }
+};
+
     const router = useRouter();
 
     // Which product is currently being removed
@@ -216,30 +253,24 @@ export default function CartSidebar() {
                                     {/* Quantity controls */}
                                     <div className="cart-quantity">
 
-                                        <button
-                                            onClick={() =>
-                                                updateQuantity(
-                                                    item.id,
-                                                    item.quantity - 1
-                                                )
-                                            }
-                                            disabled={item.quantity <= 1}
-                                        >
-                                            −
-                                        </button>
+                                       <button
+  onClick={() =>
+    handleUpdateQuantity(item, item.quantity - 1)
+  }
+  disabled={item.quantity <= 1}
+>
+  -
+</button>
 
                                         <span>{item.quantity}</span>
 
-                                        <button
-                                            onClick={() =>
-                                                updateQuantity(
-                                                    item.id,
-                                                    item.quantity + 1
-                                                )
-                                            }
-                                        >
-                                            +
-                                        </button>
+                                       <button
+  onClick={() =>
+    handleUpdateQuantity(item, item.quantity + 1)
+  }
+>
+  +
+</button>
 
                                     </div>
 
