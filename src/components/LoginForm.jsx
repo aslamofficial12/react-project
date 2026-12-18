@@ -46,8 +46,20 @@ export default function LoginForm() {
       // Step 3: Read API response
       const data = await response.json().catch(() => ({}));
 
+      const customerData =data.customerData.body;
+      const username =customerData.customer.key;
+      const email = customerData.customer.email;
+      console.log("username:",username);
+      console.log("email :", email);
+
+
+      
+
       // Step 4: Check API status
       console.log("Login API status:", response.status);
+
+      console.log("response full data :",data);
+      console.log("customer data :",customerData);
 
       // Avoid logging the token or other sensitive response data
       console.log("Login API message:", data.message);
@@ -72,13 +84,21 @@ export default function LoginForm() {
       sessionStorage.setItem("authToken", data.token);
       sessionStorage.setItem("sessionId", data.session);
       sessionStorage.setItem("username", name.trim());
-      sessionStorage.setItem("expires",data.expires)
+      sessionStorage.setItem("expires",data.expires);
+      localStorage.setItem("username",username);
+      localStorage.setItem("email",email);
 
       // Step 7: Retrieve stored values
       const storedToken = sessionStorage.getItem("authToken");
       const storedSession = sessionStorage.getItem("sessionId");
       const storedUsername = sessionStorage.getItem("username");
       const timeExpire=sessionStorage.getItem("expires");
+      const emails=localStorage.getItem("email");
+      const usernames=localStorage.getItem("username");
+      console.log("email stored successfully :",emails);
+      console.log("usernames stored successfully :",usernames);
+
+   
 
       // Step 8: Check both values
       if (storedToken && storedSession && storedUsername && timeExpire) {

@@ -29,6 +29,11 @@ export default function MyAccountPage() {
 
   const [formData, setFormData] = useState(userDetails);
 
+  const username = localStorage.getItem("username");
+  const email = localStorage.getItem("email");
+  console.log("email name is :",email);
+  console.log("username is :",username);
+
   // Contact Preferences
   const [isEditingPreferences, setIsEditingPreferences] =
     useState(false);
@@ -136,12 +141,12 @@ export default function MyAccountPage() {
                   <input
                     className="account-input"
                     name="firstName"
-                    value={formData.firstName}
+                    value={username}
                     onChange={handleChange}
                   />
                 ) : (
                   <p className="detail-value">
-                    {userDetails.firstName}
+                    {username}
                   </p>
                 )}
               </div>
@@ -171,12 +176,12 @@ export default function MyAccountPage() {
                     className="account-input"
                     type="email"
                     name="email"
-                    value={formData.email}
+                    value={email}
                     onChange={handleChange}
                   />
                 ) : (
                   <p className="detail-value">
-                    {userDetails.email}
+                    {email}
                   </p>
                 )}
               </div>
